@@ -1,0 +1,365 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Compound Interest Calculator</title>
+<style>
+  :root {
+    --bg: #f5f7fa;
+    --card: #ffffff;
+    --text: #1f2937;
+    --muted: #6b7280;
+    --accent: #2563eb;
+    --accent-hover: #1d4ed8;
+    --border: #e5e7eb;
+    --success: #059669;
+  }
+  * { box-sizing: border-box; }
+  body {
+    font-family: system-ui, -apple-system, sans-serif;
+    background: var(--bg);
+    color: var(--text);
+    margin: 0;
+    padding: 2rem 1rem;
+    line-height: 1.6;
+  }
+  .container {
+    max-width: 720px;
+    margin: 0 auto;
+  }
+  h1 {
+    font-size: 1.75rem;
+    margin-bottom: 0.25rem;
+  }
+  .subtitle {
+    color: var(--muted);
+    margin-top: 0;
+    margin-bottom: 1.5rem;
+  }
+  .card {
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    padding: 1.5rem;
+    box-shadow: 0 1px 3px rgba(0,0,0,0.05);
+  }
+  .field {
+    margin-bottom: 1rem;
+  }
+  label {
+    display: block;
+    font-weight: 600;
+    font-size: 0.9rem;
+    margin-bottom: 0.35rem;
+  }
+  input, select {
+    width: 100%;
+    padding: 0.6rem 0.75rem;
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    font-size: 1rem;
+    background: #fff;
+    color: var(--text);
+  }
+  input:focus, select:focus {
+    outline: 2px solid var(--accent);
+    outline-offset: 1px;
+  }
+  .grid-2 {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 1rem;
+  }
+  button {
+    width: 100%;
+    padding: 0.75rem;
+    background: var(--accent);
+    color: #fff;
+    border: none;
+    border-radius: 8px;
+    font-size: 1rem;
+    font-weight: 600;
+    cursor: pointer;
+    margin-top: 0.5rem;
+  }
+  button:hover { background: var(--accent-hover); }
+  button:active { transform: scale(0.99); }
+
+  #results {
+    margin-top: 1.5rem;
+    display: none;
+  }
+  #results.show { display: block; }
+  .result-main {
+    text-align: center;
+    padding: 1.25rem;
+    background: #eff6ff;
+    border-radius: 12px;
+    margin-bottom: 1rem;
+  }
+  .result-main .label {
+    color: var(--muted);
+    font-size: 0.85rem;
+    text-transform: uppercase;
+    letter-spacing: 0.05em;
+  }
+  .result-main .value {
+    font-size: 2.25rem;
+    font-weight: 700;
+    color: var(--accent);
+  }
+  .breakdown {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 0.75rem;
+    margin-bottom: 1rem;
+  }
+  .breakdown .item {
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 0.75rem;
+    text-align: center;
+  }
+  .breakdown .item .label {
+    font-size: 0.8rem;
+    color: var(--muted);
+  }
+  .breakdown .item .value {
+    font-weight: 600;
+    font-size: 1.1rem;
+  }
+  .breakdown .item .value.positive { color: var(--success); }
+
+  #chartWrap {
+    position: relative;
+    height: 260px;
+    margin-top: 0.5rem;
+  }
+  canvas { width: 100%; height: 100%; }
+  .error {
+    color: #dc2626;
+    font-size: 0.9rem;
+    margin-top: 0.75rem;
+    display: none;
+  }
+  .error.show { display: block; }
+</style>
+</head>
+<body>
+<div class="container">
+  <h1>Compound Interest Calculator</h1>
+  <p class="subtitle">See how your investment grows over time.</p>
+
+  <div class="card">
+    <div class="field">
+      <label for="principal">Initial investment ($)</label>
+      <input type="number" id="principal" value="1000" min="0" step="any">
+    </div>
+
+    <div class="grid-2">
+      <div class="field">
+        <label for="rate">Annual interest rate (%)</label>
+        <input type="number" id="rate" value="7" min="0" step="any">
+      </div>
+      <div class="field">
+        <label for="years">Years</label>
+        <input type="number" id="years" value="10" min="0" step="any">
+      </div>
+    </div>
+
+    <div class="field">
+      <label for="compound">Compounding frequency</label>
+      <select id="compound">
+        <option value="1">Annually</option>
+        <option value="2">Semi-annually</option>
+        <option value="4">Quarterly</option>
+        <option value="12" selected>Monthly</option>
+        <option value="365">Daily</option>
+      </select>
+    </div>
+
+    <div class="field">
+      <label for="monthly">Monthly contribution ($, optional)</label>
+      <input type="number" id="monthly" value="0" min="0" step="any">
+    </div>
+
+    <button id="calculateBtn">Calculate</button>
+    <div class="error" id="errorMsg"></div>
+  </div>
+
+  <div id="results">
+    <div class="result-main">
+      <div class="label">Future Value</div>
+      <div class="value" id="futureValue">$0</div>
+    </div>
+
+    <div class="breakdown">
+      <div class="item">
+        <div class="label">Total Contributions</div>
+        <div class="value" id="totalContrib">$0</div>
+      </div>
+      <div class="item">
+        <div class="label">Interest Earned</div>
+        <div class="value positive" id="totalInterest">$0</div>
+      </div>
+      <div class="item">
+        <div class="label">Growth Multiple</div>
+        <div class="value" id="growthMultiple">0x</div>
+      </div>
+    </div>
+
+    <div class="card" style="padding:1rem;">
+      <label style="margin-bottom:0.5rem;">Growth over time</label>
+      <div id="chartWrap"><canvas id="chart"></canvas></div>
+    </div>
+  </div>
+</div>
+
+<script>
+(function () {
+  const $ = (id) => document.getElementById(id);
+  const fmt = (n) => n.toLocaleString("en-US", { style: "currency", currency: "USD", maximumFractionDigits: 0 });
+
+  // Draw a canvas line chart (no libraries needed)
+  function drawChart(balances) {
+    const canvas = $("chart");
+    const wrap = $("chartWrap");
+    const dpr = window.devicePixelRatio || 1;
+    const W = wrap.clientWidth;
+    const H = wrap.clientHeight;
+    canvas.width = W * dpr;
+    canvas.height = H * dpr;
+    const ctx = canvas.getContext("2d");
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+
+    ctx.clearRect(0, 0, W, H);
+    if (!balances.length) return;
+
+    const pad = { top: 15, right: 12, bottom: 28, left: 64 };
+    const plotW = W - pad.left - pad.right;
+    const plotH = H - pad.top - pad.bottom;
+    const maxY = Math.max(...balances);
+    const n = balances.length;
+
+    // Gridlines + Y labels
+    ctx.font = "11px system-ui, sans-serif";
+    ctx.fillStyle = "#6b7280";
+    ctx.strokeStyle = "#e5e7eb";
+    ctx.lineWidth = 1;
+    const steps = 4;
+    for (let i = 0; i <= steps; i++) {
+      const frac = i / steps;
+      const y = pad.top + plotH - frac * plotH;
+      const val = maxY * frac;
+      ctx.beginPath();
+      ctx.moveTo(pad.left, y);
+      ctx.lineTo(pad.left + plotW, y);
+      ctx.stroke();
+      ctx.textAlign = "right";
+      ctx.textBaseline = "middle";
+      ctx.fillText("$" + Math.round(val).toLocaleString(), pad.left - 8, y);
+    }
+
+    // X axis labels
+    ctx.textAlign = "center";
+    ctx.textBaseline = "top";
+    const xTicks = Math.min(6, n);
+    for (let i = 0; i < xTicks; i++) {
+      const idx = Math.round(i * (n - 1) / Math.max(1, xTicks - 1));
+      const x = pad.left + (idx / Math.max(1, n - 1)) * plotW;
+      const label = idx === 0 ? "Start" : "Yr " + idx;
+      ctx.fillText(label, x, pad.top + plotH + 8);
+    }
+
+    // Area fill
+    const pts = balances.map((v, i) => ({
+      x: pad.left + (i / Math.max(1, n - 1)) * plotW,
+      y: pad.top + plotH - (v / maxY) * plotH
+    }));
+    ctx.beginPath();
+    ctx.moveTo(pts[0].x, pad.top + plotH);
+    pts.forEach(p => ctx.lineTo(p.x, p.y));
+    ctx.lineTo(pts[pts.length - 1].x, pad.top + plotH);
+    ctx.closePath();
+    const grad = ctx.createLinearGradient(0, pad.top, 0, pad.top + plotH);
+    grad.addColorStop(0, "rgba(37, 99, 235, 0.25)");
+    grad.addColorStop(1, "rgba(37, 99, 235, 0.02)");
+    ctx.fillStyle = grad;
+    ctx.fill();
+
+    // Line
+    ctx.beginPath();
+    pts.forEach((p, i) => i === 0 ? ctx.moveTo(p.x, p.y) : ctx.lineTo(p.x, p.y));
+    ctx.strokeStyle = "#2563eb";
+    ctx.lineWidth = 2.5;
+    ctx.lineJoin = "round";
+    ctx.stroke();
+  }
+
+  function calculate() {
+    const principal = parseFloat($("principal").value);
+    const rate = parseFloat($("rate").value);
+    const years = parseFloat($("years").value);
+    const n = parseInt($("compound").value, 10);
+    const monthly = parseFloat($("monthly").value) || 0;
+
+    const err = $("errorMsg");
+    err.classList.remove("show");
+
+    if ([principal, rate, years].some(v => isNaN(v) || v < 0)) {
+      err.textContent = "Please enter valid non-negative numbers.";
+      err.classList.add("show");
+      return;
+    }
+
+    const r = rate / 100;
+    const periods = Math.round(years * n);
+    const ratePerPeriod = r / n;
+
+    // Build balance after each whole year
+    const balances = [principal];
+    let balance = principal;
+    const totalContrib = principal + monthly * 12 * years;
+
+    for (let period = 1; period <= periods; period++) {
+      // Interest on current balance
+      balance *= (1 + ratePerPeriod);
+      // Add monthly contributions, scaled to this compounding period
+      balance += monthly * (12 / n);
+      // Record at year boundaries
+      if (period % n === 0) {
+        balances.push(balance);
+      }
+    }
+
+    const futureValue = balance;
+    const interest = futureValue - totalContrib;
+    const multiple = principal > 0 ? futureValue / principal : 0;
+
+    $("futureValue").textContent = fmt(futureValue);
+    $("totalContrib").textContent = fmt(totalContrib);
+    $("totalInterest").textContent = fmt(interest);
+    $("growthMultiple").textContent = multiple.toFixed(2) + "x";
+    $("results").classList.add("show");
+
+    drawChart(balances);
+  }
+
+  $("calculateBtn").addEventListener("click", calculate);
+  // Recalculate on Enter key
+  document.addEventListener("keydown", (e) => {
+    if (e.key === "Enter") calculate();
+  });
+  // Redraw chart on window resize
+  window.addEventListener("resize", () => {
+    if ($("results").classList.contains("show")) calculate();
+  });
+
+  // Initial calculation
+  calculate();
+})();
+</script>
+</body>
+</html>
